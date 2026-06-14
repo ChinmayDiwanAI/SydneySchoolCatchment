@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sydney School Catchment Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ============================================
+   DESIGN TOKENS
+   ============================================ */
+:root {
+  --navy-deep: #0B1629;
+  --navy-mid: #1A2E4A;
+  --navy-light: #243750;
+  --panel-bg: rgba(26,46,74,0.92);
+  --glass-bg: rgba(11,22,41,0.78);
+  --glass-border: rgba(255,255,255,0.10);
+  --teal: #00C4A7;
+  --teal-dim: rgba(0,196,167,0.15);
+  --teal-glow: rgba(0,196,167,0.35);
+  --gold: #F4C542;
+  --gold-dim: rgba(244,197,66,0.15);
+  --green-rank: #22C55E;
+  --orange-rank: #F97316;
+  --red-rank: #EF4444;
+  --text-primary: #F0F4FF;
+  --text-secondary: #8EA4C0;
+  --text-muted: #4A6585;
+  --border: rgba(255,255,255,0.08);
+  --sidebar-w: 360px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --shadow: 0 8px 32px rgba(0,0,0,0.45);
+  --shadow-glow: 0 0 24px rgba(0,196,167,0.2);
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-body: 'Inter', sans-serif;
+}
+
+/* ============================================
+   RESET & BASE
+   ============================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: var(--font-body);
+  background: var(--navy-deep);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+}
+
+/* ============================================
+   TOPBAR
+   ============================================ */
+#topbar {
+  height: 56px;
+  background: var(--glass-bg);
+  border-bottom: 1px solid var(--glass-border);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 16px;
+  z-index: 100;
+  flex-shrink: 0;
+  backdrop-filter: blur(20px);
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+}
+.logo-icon {
+  width: 30px; height: 30px;
+  background: linear-gradient(135deg, var(--teal), #0085FF);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+}
+.logo-sub { color: var(--text-secondary); font-weight: 400; font-size: 13px; }
+.topbar-spacer { flex: 1; }
+.topbar-stat {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--text-secondary);
+  padding: 4px 12px; border-radius: 20px;
+  background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+}
+.topbar-stat strong { color: var(--teal); font-family: var(--font-display); font-weight: 600; font-size: 14px; }
+#toggle-sidebar-btn {
+  background: none; border: 1px solid var(--border); color: var(--text-secondary);
+  padding: 6px 12px; border-radius: var(--radius-sm); cursor: pointer;
+  font-size: 12px; font-family: var(--font-body);
+  transition: all 0.2s;
+}
+#toggle-sidebar-btn:hover { border-color: var(--teal); color: var(--teal); }
+
+/* ============================================
+   MAIN LAYOUT
+   ============================================ */
+#app {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ============================================
+   SIDEBAR
+   ============================================ */
+#sidebar {
+  width: var(--sidebar-w);
+  background: var(--panel-bg);
+  border-right: 1px solid var(--glass-border);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  flex-shrink: 0;
+  backdrop-filter: blur(24px);
+  transition: width 0.35s cubic-bezier(.4,0,.2,1), opacity 0.25s;
+  z-index: 50;
+}
+#sidebar.collapsed { width: 0; opacity: 0; pointer-events: none; }
+
+.sidebar-inner { width: var(--sidebar-w); display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+
+/* Search */
+.sidebar-search {
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.search-input-wrap {
+  position: relative;
+}
+.search-input-wrap svg {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  color: var(--text-muted);
+}
+#search-input {
+  width: 100%; padding: 8px 10px 8px 34px;
+  background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); color: var(--text-primary);
+  font-family: var(--font-body); font-size: 13px;
+  outline: none; transition: border-color 0.2s;
+}
+#search-input:focus { border-color: var(--teal); }
+#search-input::placeholder { color: var(--text-muted); }
+
+/* Tabs */
+.sidebar-tabs {
+  display: flex; border-bottom: 1px solid var(--border);
+}
+.sidebar-tab {
+  flex: 1; padding: 10px; text-align: center;
+  font-size: 12px; font-weight: 500; color: var(--text-muted);
+  cursor: pointer; border-bottom: 2px solid transparent;
+  transition: all 0.2s; font-family: var(--font-display);
+  letter-spacing: 0.3px;
+}
+.sidebar-tab.active { color: var(--teal); border-bottom-color: var(--teal); }
+
+/* School list */
+#school-list-container { flex: 1; overflow-y: auto; }
+#school-list-container::-webkit-scrollbar { width: 4px; }
+#school-list-container::-webkit-scrollbar-track { background: transparent; }
+#school-list-container::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 4px; }
+
+.school-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px; cursor: pointer; border-bottom: 1px solid var(--border);
+  transition: background 0.15s;
+}
+.school-item:hover { background: rgba(0,196,167,0.06); }
+.school-item.active { background: var(--teal-dim); }
+.rank-badge {
+  width: 36px; height: 36px; border-radius: 50%; border: 2px solid;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-weight: 700; font-size: 11px;
+  flex-shrink: 0;
+}
+.school-item-info { flex: 1; min-width: 0; }
+.school-item-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.school-item-sub { font-size: 11px; color: var(--text-secondary); margin-top: 1px; }
+.school-type-tag {
+  font-size: 10px; padding: 2px 6px; border-radius: 10px; flex-shrink: 0;
+  font-weight: 500; font-family: var(--font-display);
+}
+.tag-primary { background: rgba(59,130,246,0.18); color: #60A5FA; }
+.tag-high { background: rgba(168,85,247,0.18); color: #C084FC; }
+
+/* Suburb comparison tab */
+#suburb-tab-content { padding: 12px 16px; overflow-y: auto; flex: 1; }
+.suburb-rank-item {
+  padding: 10px 12px; border-radius: var(--radius-sm);
+  background: rgba(255,255,255,0.04); margin-bottom: 8px;
+  border: 1px solid var(--border); cursor: pointer; transition: all 0.2s;
+}
+.suburb-rank-item:hover { border-color: var(--teal); background: var(--teal-dim); }
+.suburb-rank-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.suburb-rank-num { font-family: var(--font-display); font-weight: 700; color: var(--teal); font-size: 13px; min-width: 24px; }
+.suburb-rank-name { font-size: 13px; font-weight: 500; }
+.suburb-score-bar { height: 3px; background: var(--border); border-radius: 3px; margin-top: 4px; }
+.suburb-score-fill { height: 100%; background: linear-gradient(90deg, var(--teal), #0085FF); border-radius: 3px; transition: width 0.5s; }
+.suburb-rank-meta { display: flex; gap: 8px; flex-wrap: wrap; }
+.sub-meta-tag { font-size: 10px; color: var(--text-secondary); }
+
+/* Compare tab */
+#compare-tab-content { padding: 12px 16px; overflow-y: auto; flex: 1; }
+.compare-hint { color: var(--text-muted); font-size: 12px; text-align: center; padding: 20px 0; }
+#compare-table-wrap { overflow-x: auto; }
+.compare-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.compare-table th { color: var(--text-secondary); font-weight: 500; padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+.compare-table td { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+.compare-table tr:last-child td { border-bottom: none; }
+.compare-table .metric-col { color: var(--text-secondary); font-size: 10px; }
+
+/* ============================================
+   MAP AREA
+   ============================================ */
+#map-container {
+  flex: 1;
+  position: relative;
+}
+#map { width: 100%; height: 100%; }
+
+/* ============================================
+   FLOATING PANELS
+   ============================================ */
+.float-panel {
+  position: absolute;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(24px);
+  box-shadow: var(--shadow);
+  z-index: 20;
+}
+.panel-header {
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.panel-title {
+  font-family: var(--font-display); font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 1px; color: var(--text-secondary);
+}
+.panel-close {
+  background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 0; font-size: 16px; line-height: 1;
+  transition: color 0.2s;
+}
+.panel-close:hover { color: var(--text-primary); }
+
+/* Ranking slider panel */
+#rank-panel {
+  top: 16px; right: 16px; width: 220px;
+}
+.rank-panel-body { padding: 14px 16px; }
+.rank-value-display {
+  text-align: center; margin-bottom: 12px;
+  font-family: var(--font-display); font-size: 28px; font-weight: 700; color: var(--teal);
+  line-height: 1;
+}
+.rank-value-display span { font-size: 12px; color: var(--text-secondary); font-weight: 400; }
+input[type="range"] {
+  width: 100%; -webkit-appearance: none; appearance: none;
+  height: 4px; background: var(--border); border-radius: 4px; outline: none; cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--teal); box-shadow: 0 0 8px var(--teal-glow);
+  cursor: pointer;
+}
+.rank-legend { margin-top: 12px; display: flex; flex-direction: column; gap: 5px; }
+.rank-legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary); }
+.rank-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+/* Stats panel */
+#stats-panel {
+  bottom: 16px; right: 16px; width: 200px;
+}
+.stats-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.stat-item { }
+.stat-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 2px; }
+.stat-value { font-family: var(--font-display); font-size: 20px; font-weight: 700; line-height: 1; }
+.stat-sub { font-size: 11px; color: var(--text-secondary); margin-top: 1px; }
+.stat-divider { height: 1px; background: var(--border); }
+
+/* Layers panel */
+#layers-panel { top: 16px; left: 16px; width: 200px; }
+#layers-panel.sidebar-visible { left: calc(var(--sidebar-w) + 16px); }
+.layers-body { padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+.layer-toggle {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; color: var(--text-secondary); cursor: pointer;
+}
+.layer-toggle:hover { color: var(--text-primary); }
+.toggle-switch {
+  width: 32px; height: 18px; border-radius: 9px;
+  background: var(--border); border: none; cursor: pointer; position: relative;
+  transition: background 0.2s; flex-shrink: 0;
+}
+.toggle-switch.on { background: var(--teal); }
+.toggle-switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px;
+  width: 14px; height: 14px; border-radius: 50%; background: white;
+  transition: transform 0.2s;
+}
+.toggle-switch.on::after { transform: translateX(14px); }
+
+/* Filter panel */
+#filter-panel { bottom: 16px; left: 16px; width: 260px; }
+#filter-panel.sidebar-visible { left: calc(var(--sidebar-w) + 16px); }
+.filter-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 12px; }
+.filter-group label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 5px; display: block; }
+.filter-row { display: flex; gap: 8px; }
+.filter-check-label {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 12px; color: var(--text-secondary); cursor: pointer;
+}
+.filter-check-label input { accent-color: var(--teal); }
+select.filter-select {
+  width: 100%; padding: 6px 8px;
+  background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); color: var(--text-primary);
+  font-size: 12px; font-family: var(--font-body); outline: none;
+  cursor: pointer;
+}
+select.filter-select option { background: #1A2E4A; }
+.budget-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-muted); margin-top: 3px; }
+
+/* Info popup */
+#info-panel {
+  position: absolute;
+  top: 50%; left: 50%; transform: translate(-50%,-50%);
+  width: 380px; max-width: calc(100vw - 32px);
+  display: none;
+}
+#info-panel.visible { display: block; }
+.info-body { padding: 16px 20px; }
+.info-school-name { font-family: var(--font-display); font-size: 17px; font-weight: 700; line-height: 1.2; margin-bottom: 4px; }
+.info-rank-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.info-rank-badge { padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; font-family: var(--font-display); }
+.info-suburb-tag { font-size: 12px; color: var(--text-secondary); }
+.info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.info-metric { background: rgba(255,255,255,0.04); border-radius: var(--radius-sm); padding: 8px 10px; }
+.info-metric-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 3px; }
+.info-metric-val { font-family: var(--font-display); font-size: 14px; font-weight: 600; }
+.info-actions { display: flex; gap: 8px; }
+.btn-primary {
+  flex: 1; padding: 8px; border-radius: var(--radius-sm); border: none;
+  background: var(--teal); color: var(--navy-deep); font-weight: 600; font-size: 12px;
+  cursor: pointer; font-family: var(--font-display); transition: opacity 0.2s;
+}
+.btn-primary:hover { opacity: 0.88; }
+.btn-secondary {
+  padding: 8px 12px; border-radius: var(--radius-sm);
+  background: rgba(255,255,255,0.07); border: 1px solid var(--border);
+  color: var(--text-secondary); font-size: 12px; cursor: pointer; font-family: var(--font-body);
+  transition: all 0.2s;
+}
+.btn-secondary:hover { border-color: var(--teal); color: var(--teal); }
+.btn-compare {
+  padding: 8px 12px; border-radius: var(--radius-sm);
+  background: rgba(244,197,66,0.12); border: 1px solid rgba(244,197,66,0.25);
+  color: var(--gold); font-size: 12px; cursor: pointer; font-family: var(--font-body);
+  transition: all 0.2s;
+}
+.btn-compare:hover { background: rgba(244,197,66,0.2); }
+.btn-compare.added { background: rgba(244,197,66,0.25); }
+
+/* Heatmap toggle */
+#heatmap-toggle-btn {
+  position: absolute; bottom: 80px; right: 16px;
+  background: var(--glass-bg); border: 1px solid var(--glass-border);
+  color: var(--text-secondary); padding: 8px 14px; border-radius: var(--radius-sm);
+  font-size: 12px; cursor: pointer; backdrop-filter: blur(16px);
+  transition: all 0.2s; font-family: var(--font-body); z-index: 20;
+}
+#heatmap-toggle-btn.active { color: var(--gold); border-color: rgba(244,197,66,0.4); background: rgba(244,197,66,0.08); }
+
+/* Google Map overrides */
+.gm-style-iw { display: none !important; }
+
+/* Custom map markers */
+.map-rank-marker {
+  width: 32px; height: 32px; border-radius: 50%; border: 2px solid;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-weight: 700; font-size: 10px;
+  cursor: pointer; transition: transform 0.2s;
+  position: relative;
+}
+.map-rank-marker:hover { transform: scale(1.2); z-index: 99 !important; }
+
+/* Loading overlay */
+#loading {
+  position: fixed; inset: 0; background: var(--navy-deep);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+  z-index: 9999; transition: opacity 0.5s;
+}
+#loading.hidden { opacity: 0; pointer-events: none; }
+.loading-logo { font-family: var(--font-display); font-size: 24px; font-weight: 700; }
+.loading-bar { width: 240px; height: 3px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.loading-fill { height: 100%; background: linear-gradient(90deg, var(--teal), #0085FF); border-radius: 3px; animation: loadAnim 1.5s ease-in-out; }
+@keyframes loadAnim { from { width: 0; } to { width: 100%; } }
+.loading-text { font-size: 13px; color: var(--text-secondary); }
+
+/* API key notice */
+#api-notice {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  background: var(--panel-bg); border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg); padding: 32px 40px; max-width: 460px;
+  text-align: center; z-index: 30; backdrop-filter: blur(24px); display: none;
+}
+#api-notice h2 { font-family: var(--font-display); font-size: 20px; margin-bottom: 10px; color: var(--teal); }
+#api-notice p { color: var(--text-secondary); font-size: 13px; line-height: 1.6; margin-bottom: 14px; }
+#api-key-input {
+  width: 100%; padding: 10px 14px;
+  background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); color: var(--text-primary);
+  font-family: var(--font-body); font-size: 13px; outline: none; margin-bottom: 10px;
+}
+#api-key-input:focus { border-color: var(--teal); }
+
+/* Responsive */
+@media (max-width: 768px) {
+  :root { --sidebar-w: 100vw; }
+  #sidebar { position: absolute; height: 60vh; bottom: 0; top: auto; width: 100vw !important; border-right: none; border-top: 1px solid var(--glass-border); }
+  #sidebar.collapsed { height: 0; opacity: 0; }
+  #rank-panel { top: auto; bottom: 80px; right: 8px; width: 180px; }
+  #stats-panel { display: none; }
+  #layers-panel { top: 8px; left: 8px; width: 170px; }
+  #filter-panel { display: none; }
+  #info-panel { width: calc(100vw - 32px); top: auto; bottom: 8px; transform: translateX(-50%); }
+}
+
+/* Animations */
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.fade-in { animation: fadeIn 0.3s ease forwards; }
+@keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 var(--teal-glow); } 50% { box-shadow: 0 0 0 6px transparent; } }
+.pulse-ring { animation: pulse 2s ease-in-out infinite; }
+
+/* No API placeholder map */
+#placeholder-map {
+  width: 100%; height: 100%;
+  background: #1A2E4A;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="loading-logo">🏫 SchoolMap Sydney</div>
+  <div class="loading-bar"><div class="loading-fill"></div></div>
+  <div class="loading-text">Loading school data...</div>
+</div>
+
+<div id="topbar">
+  <div class="logo">
+    <div class="logo-icon">🗺</div>
+    <div>
+      <div>SchoolMap <span style="color:var(--teal)">Sydney</span></div>
+      <div class="logo-sub">Property & School Intelligence</div>
+    </div>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-stat">Visible <strong id="stat-visible">100</strong></div>
+  <div class="topbar-stat">Avg Rank <strong id="stat-avg">50</strong></div>
+  <div class="topbar-stat">Best <strong id="stat-best">#1</strong></div>
+  <button id="toggle-sidebar-btn" onclick="UIManager.toggleSidebar()">☰ Schools</button>
+</div>
+
+<div id="app">
+  <div id="sidebar">
+    <div class="sidebar-inner">
+      <div class="sidebar-search">
+        <div class="search-input-wrap">
+          <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input type="text" id="search-input" placeholder="Search school or suburb…" oninput="FilterManager.search(this.value)">
+        </div>
+      </div>
+      <div class="sidebar-tabs">
+        <div class="sidebar-tab active" onclick="UIManager.switchTab('schools', this)">Schools</div>
+        <div class="sidebar-tab" onclick="UIManager.switchTab('suburbs', this)">Best Suburbs</div>
+        <div class="sidebar-tab" onclick="UIManager.switchTab('compare', this)">Compare</div>
+      </div>
+      <div id="school-list-container">
+        <div id="school-list"></div>
+      </div>
+      <div id="suburb-tab-content" style="display:none">
+        <div id="suburb-ranking-list"></div>
+      </div>
+      <div id="compare-tab-content" style="display:none">
+        <p class="compare-hint" id="compare-hint">Click ⭐ on any school to add to comparison (max 3)</p>
+        <div id="compare-table-wrap"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="map-container">
+    <div id="map"></div>
+    <div id="placeholder-map" style="display:none">
+      <div style="text-align:center;padding:24px;">
+        <div style="font-size:48px;margin-bottom:12px;">🗺️</div>
+        <div style="font-family:var(--font-display);font-size:18px;color:var(--text-primary);margin-bottom:8px;">Enter your Google Maps API Key</div>
+        <div>Click Setup in the panel above to get started</div>
+      </div>
+    </div>
+
+    <div id="api-notice">
+      <h2>🗺️ Google Maps API Key Required</h2>
+      <p>To display the interactive map, you need a Google Maps JavaScript API key with the following APIs enabled:<br>Maps JavaScript API, Marker Clustering, Visualization API (Heatmap)</p>
+      <input type="text" id="api-key-input" placeholder="Paste your API key here...">
+      <button class="btn-primary" onclick="UIManager.setApiKey()" style="width:100%;margin-bottom:8px;">Load Map</button>
+      <p style="font-size:11px;margin-bottom:0;">Or open <code>index.html</code>, find <code>YOUR_GOOGLE_MAPS_API_KEY</code> and replace with your key.<br>Get a free key at <a href="https://console.cloud.google.com" target="_blank" style="color:var(--teal)">console.cloud.google.com</a></p>
+    </div>
+
+    <div class="float-panel" id="layers-panel" style="left:16px;">
+      <div class="panel-header">
+        <span class="panel-title">Map Layers</span>
+      </div>
+      <div class="layers-body">
+        <div class="layer-toggle" onclick="MapManager.toggleLayer('markers', this)">
+          <span>🏫 School Markers</span>
+          <button class="toggle-switch on" id="layer-markers"></button>
+        </div>
+        <div class="layer-toggle" onclick="MapManager.toggleLayer('catchments', this)">
+          <span>🗂 Catchments</span>
+          <button class="toggle-switch on" id="layer-catchments"></button>
+        </div>
+        <div class="layer-toggle" onclick="MapManager.toggleLayer('trains', this)">
+          <span>🚆 Train Stations</span>
+          <button class="toggle-switch" id="layer-trains"></button>
+        </div>
+        <div class="layer-toggle" onclick="MapManager.toggleLayer('cbd', this)">
+          <span>🏙 Sydney CBD</span>
+          <button class="toggle-switch" id="layer-cbd"></button>
+        </div>
+        <div class="layer-toggle" onclick="MapManager.toggleLayer('parramatta', this)">
+          <span>🌆 Parramatta CBD</span>
+          <button class="toggle-switch" id="layer-parramatta"></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="float-panel" id="rank-panel">
+      <div class="panel-header">
+        <span class="panel-title">Show Top</span>
+      </div>
+      <div class="rank-panel-body">
+        <div class="rank-value-display" id="rank-display">100 <span>schools</span></div>
+        <input type="range" id="rank-slider" min="10" max="100" step="10" value="100" oninput="FilterManager.setRankFilter(this.value)">
+        <div class="rank-legend">
+          <div class="rank-legend-item"><div class="rank-dot" style="background:#1B5E20"></div>Top 10</div>
+          <div class="rank-legend-item"><div class="rank-dot" style="background:#22C55E"></div>Top 20</div>
+          <div class="rank-legend-item"><div class="rank-dot" style="background:#F97316"></div>Top 50</div>
+          <div class="rank-legend-item"><div class="rank-dot" style="background:#EF4444"></div>Top 100</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="float-panel" id="stats-panel">
+      <div class="panel-header">
+        <span class="panel-title">Statistics</span>
+      </div>
+      <div class="stats-body">
+        <div class="stat-item">
+          <div class="stat-label">Visible Schools</div>
+          <div class="stat-value" id="stat-vis-count" style="color:var(--teal)">100</div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <div class="stat-label">Avg House Price</div>
+          <div class="stat-value" id="stat-house" style="color:var(--gold);font-size:16px">$1.4M</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Catchments Shown</div>
+          <div class="stat-value" id="stat-catch" style="font-size:18px">30</div>
+          <div class="stat-sub">of 30 loaded</div>
+        </div>
+      </div>
+    </div>
+
+    <button id="heatmap-toggle-btn" onclick="MapManager.toggleHeatmap(this)">🔥 Heatmap</button>
+
+    <div class="float-panel" id="filter-panel" style="left:16px;">
+      <div class="panel-header">
+        <span class="panel-title">Property Filters</span>
+      </div>
+      <div class="filter-body">
+        <div class="filter-group">
+          <label>Budget (max)</label>
+          <input type="range" id="budget-slider" min="500000" max="5000000" step="100000" value="5000000" oninput="FilterManager.setBudget(this.value)">
+          <div class="budget-labels"><span>$500k</span><span id="budget-display">$5M</span></div>
+        </div>
+        <div class="filter-group">
+          <label>School Type</label>
+          <div class="filter-row">
+            <label class="filter-check-label"><input type="checkbox" id="filter-primary" checked onchange="FilterManager.applyFilters()"> Primary</label>
+            <label class="filter-check-label"><input type="checkbox" id="filter-high" checked onchange="FilterManager.applyFilters()"> High School</label>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Distance to Train</label>
+          <select class="filter-select" id="filter-train" onchange="FilterManager.applyFilters()">
+            <option value="99">Any</option>
+            <option value="1">&lt;1 km</option>
+            <option value="2">&lt;2 km</option>
+            <option value="5">&lt;5 km</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Max Distance to CBD</label>
+          <input type="range" id="cbd-slider" min="0" max="60" step="5" value="60" oninput="FilterManager.setCBD(this.value)">
+          <div class="budget-labels"><span>0km</span><span id="cbd-display">60km</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="float-panel" id="info-panel">
+      <div class="panel-header">
+        <span class="panel-title">School Details</span>
+        <button class="panel-close" onclick="UIManager.closeInfo()">×</button>
+      </div>
+      <div class="info-body">
+        <div class="info-school-name" id="info-name">School Name</div>
+        <div class="info-rank-row">
+          <div class="info-rank-badge" id="info-rank-badge">#1</div>
+          <div class="info-suburb-tag" id="info-suburb">Suburb • Type</div>
+        </div>
+        <div class="info-grid" id="info-grid"></div>
+        <div class="info-actions">
+          <button class="btn-primary" onclick="CatchmentManager.zoomToCatchment(UIManager.currentSchool)">📍 View Catchment</button>
+          <button class="btn-secondary" id="info-website-btn" onclick="UIManager.openWebsite()">🔗 Website</button>
+          <button class="btn-compare" id="info-compare-btn" onclick="UIManager.addToCompare()">⭐</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================
+//  EMBEDDED FAILSAFE DATA ARRAYS
+// ============================================
+const BackupSchoolData = [
+  {"name":"James Ruse Agricultural High School","rank":1,"type":"High School","suburb":"Carlingford","address":"Edmondson Ave, Carlingford NSW 2118","lat":-33.7772,"lng":151.0502,"icsea":1165,"medianHouse":1750000,"medianUnit":780000,"distanceCBD":24,"distanceParramatta":9,"trainStation":"Carlingford","website":"https://jamesruse-h.schools.nsw.gov.au"},
+  {"name":"North Sydney Boys High School","rank":2,"type":"High School","suburb":"Crows Nest","address":"121 Miller St, Crows Nest NSW 2065","lat":-33.8287,"lng":151.2087,"icsea":1151,"medianHouse":2300000,"medianUnit":920000,"distanceCBD":5,"distanceParramatta":20,"trainStation":"North Sydney","website":"https://northsydneyboys-h.schools.nsw.gov.au"},
+  {"name":"Baulkham Hills High School","rank":3,"type":"High School","suburb":"Baulkham Hills","address":"Baulkham Hills NSW 2153","lat":-33.7627,"lng":150.9993,"icsea":1132,"medianHouse":1650000,"medianUnit":700000,"distanceCBD":30,"distanceParramatta":7,"trainStation":"Baulkham Hills","website":"https://baulkhamhills-h.schools.nsw.gov.au"},
+  {"name":"Wentworthville Public School","rank":97,"type":"Primary","suburb":"Wentworthville","address":"Wentworthville NSW 2145","lat":-33.8053,"lng":150.9656,"icsea":1028,"medianHouse":1050000,"medianUnit":620000,"distanceCBD":26,"distanceParramatta":7,"trainStation":"Wentworthville","website":"https://wentworthville-p.schools.nsw.gov.au"},
+  {"name":"Cabramatta High School","rank":98,"type":"High School","suburb":"Cabramatta","address":"Cabramatta NSW 2166","lat":-33.8977,"lng":150.9422,"icsea":1008,"medianHouse":850000,"medianUnit":530000,"distanceCBD":28,"distanceParramatta":14,"trainStation":"Cabramatta","website":"https://cabramatta-h.schools.nsw.gov.au"},
+  {"name":"Miller Technology High School","rank":99,"type":"High School","suburb":"Miller","address":"Miller NSW 2168","lat":-33.9301,"lng":150.8779,"icsea":985,"medianHouse":720000,"medianUnit":450000,"distanceCBD":38,"distanceParramatta":18,"trainStation":"Liverpool","website":"https://miller-h.schools.nsw.gov.au"}
+];
+
+const BackupCatchmentData = {
+  "type": "FeatureCollection",
+  "features": []
+};
+
+// ============================================
+//  DATA STORE
+// ============================================
+const AppState = {
+  schools: [],
+  catchments: null,
+  filteredSchools: [],
+  selectedSchool: null,
+  compareList: [],
+  maxRank: 100,
+  maxBudget: 5000000,
+  maxCBD: 60,
+  layers: { markers: true, catchments: true, trains: false, cbd: false, parramatta: false },
+  mapReady: false,
+  apiKey: 'AIzaSyBmx7A_p30G1fynL7VL2tY-It79F8Q6ln4'
+};
+
+// ============================================
+//  UTILITIES
+// ============================================
+function getRankColor(rank) {
+  if (rank <= 10) return '#1B5E20';
+  if (rank <= 20) return '#22C55E';
+  if (rank <= 50) return '#F97316';
+  return '#EF4444';
+}
+function getRankBg(rank) {
+  if (rank <= 10) return 'rgba(27,94,32,0.25)';
+  if (rank <= 20) return 'rgba(34,197,94,0.18)';
+  if (rank <= 50) return 'rgba(249,115,22,0.18)';
+  return 'rgba(239,68,68,0.18)';
+}
+function formatPrice(p) {
+  if (!p) return 'N/A';
+  if (p >= 1000000) return '$' + (p / 1000000).toFixed(1) + 'M';
+  return '$' + (p / 1000).toFixed(0) + 'k';
+}
+function formatDistance(d) { return d ? d + ' km' : 'N/A'; }
+function getTrainDist(school) {
+  const dists = {
+    'Carlingford':1.2,'Crows Nest':0.4,'Baulkham Hills':1.8,'North Sydney':0.3,
+    'Surry Hills':0.5,'Normanhurst':0.5,'Girraween':1.1,'Hornsby':0.6,
+    'Cherrybrook':0.8,'Penrith':1.5,'Killara':0.4,'Davidson':3.2,
+    'Manly':0.5,'Epping':0.5,'Chatswood':0.4,'Strathfield':0.6,
+    'Ryde':1.8,'Petersham':0.4,'Blacktown':0.8,'Glenfield':0.5,
+    'Caringbah':0.6,'Castle Hill':0.9,'Mosman':1.2,'Turramurra':0.5,
+    'Gordon':0.4,'Concord':1.5,'Parramatta':0.5,'Kellyville':0.9,
+    'Pennant Hills':0.4,'Homebush':0.5,'Sutherland':0.4,'Kogarah':0.5,
+    'Hurstville':0.6,'Campsie':0.4,'Liverpool':0.5,'Cabramatta':0.4,
+    'Fairfield':0.5,'Auburn':0.5,'Granville':0.4,'Burwood':0.5
+  };
+  return dists[school.suburb] || 1.5;
+}
+
+// ============================================
+//  SCHOOL MANAGER
+// ============================================
+const SchoolManager = {
+  async loadData() {
+    try {
+      const r = await fetch('./data/schools.json');
+      if (!r.ok) throw new Error("HTTP 404");
+      AppState.schools = await r.json();
+    } catch(e) {
+      console.warn('Failed to load schools.json via fetch. Initializing backup school engine context.', e);
+      AppState.schools = BackupSchoolData;
+    }
+    AppState.schools.forEach(s => { s.trainDist = getTrainDist(s); });
+    AppState.filteredSchools = [...AppState.schools];
+  },
+  async loadCatchments() {
+    try {
+      const r = await fetch('./data/catchments.geojson');
+      if (!r.ok) throw new Error("HTTP 404");
+      AppState.catchments = await r.json();
+    } catch(e) {
+      console.warn('Failed to load catchments.geojson via fetch. Syncing fallback spatial data store.', e);
+      AppState.catchments = BackupCatchmentData;
+    }
+  }
+};
+
+// ============================================
+//  FILTER MANAGER
+// ============================================
+const FilterManager = {
+  setRankFilter(val) {
+    AppState.maxRank = parseInt(val);
+    document.getElementById('rank-display').innerHTML = val + ' <span>schools</span>';
+    this.applyFilters();
+  },
+  setBudget(val) {
+    AppState.maxBudget = parseInt(val);
+    document.getElementById('budget-display').textContent = formatPrice(parseInt(val));
+    this.applyFilters();
+  },
+  setCBD(val) {
+    AppState.maxCBD = parseInt(val);
+    document.getElementById('cbd-display').textContent = val + 'km';
+    this.applyFilters();
+  },
+  search(q) {
+    this.applyFilters(q);
+  },
+  applyFilters(searchQ) {
+    const q = (searchQ || document.getElementById('search-input').value || '').toLowerCase();
+    const showPrimary = document.getElementById('filter-primary').checked;
+    const showHigh = document.getElementById('filter-high').checked;
+    const maxTrain = parseFloat(document.getElementById('filter-train').value);
+
+    AppState.filteredSchools = AppState.schools.filter(s => {
+      if (s.rank > AppState.maxRank) return false;
+      if (!showPrimary && s.type === 'Primary') return false;
+      if (!showHigh && s.type === 'High School') return false;
+      if (s.medianHouse && s.medianHouse > AppState.maxBudget * 1.5) return false;
+      if (s.distanceCBD > AppState.maxCBD) return false;
+      if (s.trainDist > maxTrain) return false;
+      if (q && !s.name.toLowerCase().includes(q) && !s.suburb.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    UIManager.renderSchoolList();
+    if (AppState.mapReady) {
+      MapManager.updateMarkers();
+    }
+    UIManager.updateStats();
+  }
+};
+
+// ============================================
+//  MAP MANAGER
+// ============================================
+const MapManager = {
+  map: null,
+  markers: [],
+  clusterer: null,
+  catchmentPolygons: [],
+  heatmap: null,
+  trainMarkers: [],
+  cbdMarker: null,
+  parramattaMarker: null,
+  selectedPolygon: null,
+
+  init(map) {
+    this.map = map;
+    this.renderCatchments();
+    this.renderMarkers();
+    this.renderHeatmapData();
+  },
+
+  renderMarkers() {
+    this.markers.forEach(m => m.setMap(null));
+    this.markers = [];
+
+    const schools = AppState.filteredSchools;
+    schools.forEach(school => {
+      const color = getRankColor(school.rank);
+      const bg = getRankBg(school.rank);
+
+      const markerEl = document.createElement('div');
+      markerEl.style.cssText = `
+        width:32px;height:32px;border-radius:50%;
+        border:2px solid ${color};background:${bg};
+        display:flex;align-items:center;justify-content:center;
+        font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:10px;
+        color:${color};cursor:pointer;
+        box-shadow:0 2px 8px rgba(0,0,0,0.4);
+        transition:transform 0.15s;
+        backdrop-filter:blur(4px);
+      `;
+      markerEl.textContent = school.rank;
+
+      const marker = new google.maps.marker.AdvancedMarkerElement({
+        position: { lat: school.lat, lng: school.lng },
+        map: AppState.layers.markers ? this.map : null,
+        title: school.name,
+        content: markerEl,
+        zIndex: 100 - school.rank
+      });
+
+      marker.addListener('click', () => {
+        UIManager.showSchoolInfo(school);
+        CatchmentManager.highlightCatchment(school.name);
+      });
+
+      this.markers.push(marker);
+    });
+  },
+
+  updateMarkers() {
+    this.renderMarkers();
+    this.renderCatchments();
+    CatchmentManager.updateVisibility();
+  },
+
+  renderCatchments() {
+    this.catchmentPolygons.forEach(p => p.setMap(null));
+    this.catchmentPolygons = [];
+
+    if (!AppState.catchments || !AppState.catchments.features) return;
+
+    AppState.catchments.features.forEach(feature => {
+      const schoolName = feature.properties.school;
+      const school = AppState.schools.find(s => s.name === schoolName);
+      if (!school) return;
+
+      const isVisible = AppState.filteredSchools.some(s => s.name === schoolName);
+      const color = school ? getRankColor(school.rank) : '#00C4A7';
+
+      const coords = feature.geometry.coordinates[0].map(c => ({ lat: c[1], lng: c[0] }));
+
+      const polygon = new google.maps.Polygon({
+        paths: coords,
+        strokeColor: color,
+        strokeOpacity: 0.9,
+        strokeWeight: 2,
+        fillColor: color,
+        fillOpacity: 0.08,
+        map: AppState.layers.catchments && isVisible ? this.map : null
+      });
+
+      polygon.schoolName = schoolName;
+      polygon.schoolData = school;
+
+      polygon.addListener('mouseover', () => {
+        polygon.setOptions({ fillOpacity: 0.22, strokeWeight: 3 });
+      });
+      polygon.addListener('mouseout', () => {
+        if (this.selectedPolygon !== polygon)
+          polygon.setOptions({ fillOpacity: 0.08, strokeWeight: 2 });
+      });
+      polygon.addListener('click', () => {
+        UIManager.showSchoolInfo(school);
+        CatchmentManager.highlightCatchment(schoolName, polygon);
+      });
+
+      this.catchmentPolygons.push(polygon);
+    });
+  },
+
+  renderHeatmapData() {
+    if (!google.maps.visualization || !google.maps.visualization.HeatmapLayer) return;
+    const heatData = AppState.schools.map(s => ({
+      location: new google.maps.LatLng(s.lat, s.lng),
+      weight: (101 - s.rank) / 100
+    }));
+
+    this.heatmap = new google.maps.visualization.HeatmapLayer({
+      data: heatData,
+      map: null,
+      radius: 30,
+      gradient: [
+        'rgba(0,196,167,0)', 'rgba(0,196,167,0.4)', 'rgba(34,197,94,0.7)',
+        'rgba(244,197,66,0.8)', 'rgba(249,115,22,0.9)', 'rgba(239,68,68,1)'
+      ]
+    });
+  },
+
+  toggleHeatmap(btn) {
+    const active = btn.classList.toggle('active');
+    this.heatmap && this.heatmap.setMap(active ? this.map : null);
+  },
+
+  toggleLayer(layerName, el) {
+    const btn = el.querySelector('.toggle-switch');
+    const newVal = !AppState.layers[layerName];
+    AppState.layers[layerName] = newVal;
+    btn.classList.toggle('on', newVal);
+
+    switch(layerName) {
+      case 'markers':
+        this.markers.forEach(m => m.map = newVal ? this.map : null);
+        break;
+      case 'catchments':
+        this.catchmentPolygons.forEach(p => {
+          const s = AppState.filteredSchools.find(s => s.name === p.schoolName);
+          p.setMap(newVal && s ? this.map : null);
+        });
+        break;
+      case 'trains': this.toggleTrainStations(newVal); break;
+      case 'cbd': this.toggleCBDMarker(newVal); break;
+      case 'parramatta': this.toggleParramattaMarker(newVal); break;
+    }
+  },
+
+  toggleTrainStations(show) {
+    if (show && this.trainMarkers.length === 0) {
+      const stations = [
+        {name:'Central',lat:-33.8831,lng:151.2064},{name:'Town Hall',lat:-33.8737,lng:151.2069},
+        {name:'Wynyard',lat:-33.8668,lng:151.2078},{name:'Circular Quay',lat:-33.8619,lng:151.2100},
+        {name:'North Sydney',lat:-33.8397,lng:151.2080},{name:'Chatswood',lat:-33.7985,lng:151.1831},
+        {name:'Hornsby',lat:-33.7028,lng:151.0997},{name:'Parramatta',lat:-33.8153,lng:151.0052},
+        {name:'Strathfield',lat:-33.8756,lng:151.0927},{name:'Liverpool',lat:-33.9210,lng:150.9234},
+        {name:'Blacktown',lat:-33.7693,lng:150.9082},{name:'Penrith',lat:-33.7506,lng:150.6992},
+        {name:'Epping',lat:-33.7720,lng:151.0818},{name:'Gordon',lat:-33.7567,lng:151.1543},
+        {name:'Kogarah',lat:-33.9614,lng:151.1326},{name:'Sutherland',lat:-34.0343,lng:151.0592},
+        {name:'Hurstville',lat:-33.9661,lng:151.1012},{name:'Burwood',lat:-33.8772,lng:151.0992},
+        {name:'Redfern',lat:-33.8929,lng:151.2017},{name:'Bondi Junction',lat:-33.8913,lng:151.2476}
+      ];
+      stations.forEach(st => {
+        const el = document.createElement('div');
+        el.style.cssText = 'width:18px;height:18px;border-radius:50%;background:#3B82F6;border:2px solid #93C5FD;font-size:9px;display:flex;align-items:center;justify-content:center;cursor:pointer;';
+        el.textContent = '🚆';
+        const m = new google.maps.marker.AdvancedMarkerElement({
+          position: { lat: st.lat, lng: st.lng }, map: this.map, title: st.name, content: el
+        });
+        this.trainMarkers.push(m);
+      });
+    } else {
+      this.trainMarkers.forEach(m => m.map = show ? this.map : null);
+    }
+  },
+
+  toggleCBDMarker(show) {
+    if (!this.cbdMarker) {
+      const el = document.createElement('div');
+      el.style.cssText = 'background:rgba(0,132,255,0.25);border:2px solid #3B82F6;border-radius:50%;width:60px;height:60px;display:flex;align-items:center;justify-content:center;font-size:20px;';
+      el.textContent = '🏙';
+      this.cbdMarker = new google.maps.marker.AdvancedMarkerElement({
+        position:{lat:-33.8688,lng:151.2093}, map:null, title:'Sydney CBD', content:el
+      });
+    }
+    this.cbdMarker.map = show ? this.map : null;
+  },
+
+  toggleParramattaMarker(show) {
+    if (!this.parramattaMarker) {
+      const el = document.createElement('div');
+      el.style.cssText = 'background:rgba(168,85,247,0.25);border:2px solid #A855F7;border-radius:50%;width:50px;height:50px;display:flex;align-items:center;justify-content:center;font-size:18px;';
+      el.textContent = '🌆';
+      this.parramattaMarker = new google.maps.marker.AdvancedMarkerElement({
+        position:{lat:-33.8136,lng:151.0034}, map:null, title:'Parramatta CBD', content:el
+      });
+    }
+    this.parramattaMarker.map = show ? this.map : null;
+  }
+};
+
+// ============================================
+//  CATCHMENT MANAGER
+// ============================================
+const CatchmentManager = {
+  highlightCatchment(schoolName, polygon) {
+    if (MapManager.selectedPolygon) {
+      MapManager.selectedPolygon.setOptions({ fillOpacity: 0.08, strokeWeight: 2 });
+    }
+
+    const poly = polygon || MapManager.catchmentPolygons.find(p => p.schoolName === schoolName);
+    if (!poly) return;
+
+    MapManager.selectedPolygon = poly;
+    poly.setOptions({ fillOpacity: 0.28, strokeWeight: 3 });
+  },
+
+  zoomToCatchment(school) {
+    if (!school) return;
+    const poly = MapManager.catchmentPolygons.find(p => p.schoolName === school.name);
+    if (poly && poly.getPath()) {
+      const bounds = new google.maps.LatLngBounds();
+      poly.getPath().forEach(pt => bounds.extend(pt));
+      MapManager.map.fitBounds(bounds, 60);
+      this.highlightCatchment(school.name, poly);
+    } else {
+      MapManager.map.panTo({ lat: school.lat, lng: school.lng });
+      MapManager.map.setZoom(14);
+    }
+  },
+
+  updateVisibility() {
+    MapManager.catchmentPolygons.forEach(p => {
+      const s = AppState.filteredSchools.find(s => s.name === p.schoolName);
+      p.setMap(AppState.layers.catchments && s ? MapManager.map : null);
+    });
+  }
+};
+
+// ============================================
+//  UI MANAGER
+// ============================================
+const UIManager = {
+  sidebarOpen: true,
+  currentTab: 'schools',
+  currentSchool: null,
+  currentWebsite: null,
+
+  toggleSidebar() {
+    this.sidebarOpen = !this.sidebarOpen;
+    const sidebar = document.getElementById('sidebar');
+    sidebar.classList.toggle('collapsed', !this.sidebarOpen);
+    const leftVal = this.sidebarOpen ? 'calc(var(--sidebar-w) + 16px)' : '16px';
+    ['layers-panel','filter-panel'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.left = this.sidebarOpen ? leftVal : '16px';
+    });
+  },
+
+  switchTab(tab, el) {
+    this.currentTab = tab;
+    document.querySelectorAll('.sidebar-tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('school-list-container').style.display = tab === 'schools' ? 'block' : 'none';
+    document.getElementById('suburb-tab-content').style.display = tab === 'suburbs' ? 'flex' : 'none';
+    document.getElementById('compare-tab-content').style.display = tab === 'compare' ? 'block' : 'none';
+
+    if (tab === 'suburbs') this.renderSuburbRankings();
+    if (tab === 'compare') this.renderCompareTable();
+  },
+
+  renderSchoolList() {
+    const list = document.getElementById('school-list');
+    list.innerHTML = '';
+    AppState.filteredSchools.forEach(school => {
+      const div = document.createElement('div');
+      div.className = 'school-item';
+      div.dataset.rank = school.rank;
+      const color = getRankColor(school.rank);
+      const typeTag = school.type === 'Primary'
+        ? '<span class="school-type-tag tag-primary">P</span>'
+        : '<span class="school-type-tag tag-high">HS</span>';
+      div.innerHTML = `
+        <div class="rank-badge" style="border-color:${color};color:${color};background:${getRankBg(school.rank)}">
+          ${school.rank}
+        </div>
+        <div class="school-item-info">
+          <div class="school-item-name">${school.name}</div>
+          <div class="school-item-sub">${school.suburb} · ${school.type}</div>
+        </div>
+        ${typeTag}
+      `;
+      div.onclick = () => {
+        document.querySelectorAll('.school-item').forEach(i => i.classList.remove('active'));
+        div.classList.add('active');
+        this.showSchoolInfo(school);
+        if (AppState.mapReady) {
+          MapManager.map.panTo({ lat: school.lat, lng: school.lng });
+          MapManager.map.setZoom(14);
+          CatchmentManager.highlightCatchment(school.name);
+        }
+      };
+      list.appendChild(div);
+    });
+  },
+
+  showSchoolInfo(school) {
+    this.currentSchool = school;
+    this.currentWebsite = school.website;
+
+    document.getElementById('info-name').textContent = school.name;
+    const rankBadge = document.getElementById('info-rank-badge');
+    const color = getRankColor(school.rank);
+    rankBadge.textContent = '#' + school.rank;
+    rankBadge.style.cssText = `background:${getRankBg(school.rank)};color:${color};padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;font-family:var(--font-display);`;
+    document.getElementById('info-suburb').textContent = `${school.suburb} · ${school.type}`;
+
+    document.getElementById('info-grid').innerHTML = `
+      <div class="info-metric">
+        <div class="info-metric-label">Median House</div>
+        <div class="info-metric-val" style="color:var(--gold)">${formatPrice(school.medianHouse)}</div>
+      </div>
+      <div class="info-metric">
+        <div class="info-metric-label">Median Unit</div>
+        <div class="info-metric-val" style="color:var(--gold)">${formatPrice(school.medianUnit)}</div>
+      </div>
+      <div class="info-metric">
+        <div class="info-metric-label">Dist to CBD</div>
+        <div class="info-metric-val">${formatDistance(school.distanceCBD)}</div>
+      </div>
+      <div class="info-metric">
+        <div class="info-metric-label">Dist to Parramatta</div>
+        <div class="info-metric-val">${formatDistance(school.distanceParramatta)}</div>
+      </div>
+      <div class="info-metric">
+        <div class="info-metric-label">ICSEA Score</div>
+        <div class="info-metric-val" style="color:var(--teal)">${school.icsea || 'N/A'}</div>
+      </div>
+      <div class="info-metric">
+        <div class="info-metric-label">Nearest Train</div>
+        <div class="info-metric-val">${school.trainStation || 'N/A'}</div>
+      </div>
+    `;
+
+    const inCompare = AppState.compareList.some(s => s.name === school.name);
+    const compareBtn = document.getElementById('info-compare-btn');
+    compareBtn.textContent = inCompare ? '✅' : '⭐';
+    compareBtn.classList.toggle('added', inCompare);
+
+    document.getElementById('info-panel').classList.add('visible', 'fade-in');
+  },
+
+  closeInfo() {
+    document.getElementById('info-panel').classList.remove('visible', 'fade-in');
+    this.currentSchool = null;
+    if (MapManager.selectedPolygon) {
+      MapManager.selectedPolygon.setOptions({ fillOpacity: 0.08, strokeWeight: 2 });
+      MapManager.selectedPolygon = null;
+    }
+  },
+
+  openWebsite() {
+    if (this.currentWebsite) window.open(this.currentWebsite, '_blank');
+  },
+
+  addToCompare() {
+    const school = this.currentSchool;
+    if (!school) return;
+    const idx = AppState.compareList.findIndex(s => s.name === school.name);
+    if (idx > -1) {
+      AppState.compareList.splice(idx, 1);
+    } else {
+      if (AppState.compareList.length >= 3) {
+        AppState.compareList.shift();
+      }
+      AppState.compareList.push(school);
+    }
+    const inCompare = AppState.compareList.some(s => s.name === school.name);
+    const compareBtn = document.getElementById('info-compare-btn');
+    compareBtn.textContent = inCompare ? '✅' : '⭐';
+    compareBtn.classList.toggle('added', inCompare);
+  },
+
+  renderSuburbRankings() {
+    const suburbMap = {};
+    AppState.schools.forEach(s => {
+      if (!suburbMap[s.suburb]) {
+        suburbMap[s.suburb] = { schools: [], medianHouse: s.medianHouse, distCBD: s.distanceCBD };
+      }
+      suburbMap[s.suburb].schools.push(s);
+    });
+
+    const maxHouse = 5000000;
+    const scored = Object.entries(suburbMap).map(([suburb, data]) => {
+      const avgRank = data.schools.reduce((a, s) => a + s.rank, 0) / data.schools.length;
+      const schoolScore = (1 - avgRank / 100) * 40;
+      const priceScore = (1 - Math.min(data.medianHouse / maxHouse, 1)) * 30;
+      const trainScore = 15; 
+      const cbdScore = (1 - Math.min(data.distCBD / 60, 1)) * 15;
+      const total = schoolScore + priceScore + trainScore + cbdScore;
+      return { suburb, total: Math.round(total * 10) / 10, schools: data.schools.length, medianHouse: data.medianHouse, distCBD: data.distCBD };
+    }).sort((a, b) => b.total - a.total).slice(0, 20);
+
+    const container = document.getElementById('suburb-ranking-list');
+    container.innerHTML = '';
+    scored.forEach((item, i) => {
+      const div = document.createElement('div');
+      div.className = 'suburb-rank-item';
+      div.innerHTML = `
+        <div class="suburb-rank-header">
+          <span class="suburb-rank-num">#${i + 1}</span>
+          <span class="suburb-rank-name">${item.suburb}</span>
+        </div>
+        <div class="suburb-score-bar"><div class="suburb-score-fill" style="width:${item.total}%"></div></div>
+        <div class="suburb-rank-meta" style="margin-top:5px">
+          <span class="sub-meta-tag">Score: ${item.total}</span>
+          <span class="sub-meta-tag">·</span>
+          <span class="sub-meta-tag">${formatPrice(item.medianHouse)}</span>
+          <span class="sub-meta-tag">·</span>
+          <span class="sub-meta-tag">${item.distCBD}km CBD</span>
+        </div>
+      `;
+      div.onclick = () => {
+        const s = AppState.schools.find(sch => sch.suburb === item.suburb);
+        if (s && AppState.mapReady) {
+          MapManager.map.panTo({ lat: s.lat, lng: s.lng });
+          MapManager.map.setZoom(13);
+        }
+      };
+      container.appendChild(div);
+    });
+  },
+
+  renderCompareTable() {
+    const wrap = document.getElementById('compare-table-wrap');
+    const hint = document.getElementById('compare-hint');
+
+    if (AppState.compareList.length === 0) {
+      hint.style.display = 'block';
+      wrap.innerHTML = '';
+      return;
+    }
+    hint.style.display = 'none';
+
+    const schools = AppState.compareList;
+    const metrics = [
+      { label: 'Ranking', fn: s => '#' + s.rank },
+      { label: 'Type', fn: s => s.type },
+      { label: 'Suburb', fn: s => s.suburb },
+      { label: 'ICSEA', fn: s => s.icsea || 'N/A' },
+      { label: 'Median House', fn: s => formatPrice(s.medianHouse) },
+      { label: 'Median Unit', fn: s => formatPrice(s.medianUnit) },
+      { label: 'Dist to CBD', fn: s => formatDistance(s.distanceCBD) },
+      { label: 'Dist Parramatta', fn: s => formatDistance(s.distanceParramatta) },
+      { label: 'Train Station', fn: s => s.trainStation || 'N/A' },
+    ];
+
+    const cols = ['Metric', ...schools.map(s => s.name.split(' ').slice(0, 2).join(' '))];
+    let html = `<table class="compare-table"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>`;
+    metrics.forEach(m => {
+      html += `<tr><td class="metric-col">${m.label}</td>${schools.map(s => `<td>${m.fn(s)}</td>`).join('')}</tr>`;
+    });
+    html += `<tr><td class="metric-col"></td>${schools.map(s => `<td><button class="btn-secondary" style="font-size:10px;padding:4px 8px" onclick="UIManager.removeFromCompare('${s.name}')">Remove</button></td>`).join('')}</tr>`;
+    html += '</tbody></table>';
+    wrap.innerHTML = html;
+  },
+
+  removeFromCompare(name) {
+    AppState.compareList = AppState.compareList.filter(s => s.name !== name);
+    this.renderCompareTable();
+  },
+
+  updateStats() {
+    const visible = AppState.filteredSchools;
+    document.getElementById('stat-visible').textContent = visible.length;
+    document.getElementById('stat-vis-count').textContent = visible.length;
+    if (visible.length > 0) {
+      const best = visible[0];
+      document.getElementById('stat-best').textContent = '#' + best.rank;
+      const avgRank = Math.round(visible.reduce((a, s) => a + s.rank, 0) / visible.length);
+      document.getElementById('stat-avg').textContent = avgRank;
+      
+      const housesWithPrice = visible.filter(s => s.medianHouse);
+      const avgHouse = housesWithPrice.length > 0 
+        ? Math.round(housesWithPrice.reduce((a, s) => a + s.medianHouse, 0) / housesWithPrice.length)
+        : 0;
+      document.getElementById('stat-house').textContent = formatPrice(avgHouse);
+      
+      const catchCount = MapManager.catchmentPolygons.filter(p => p.getMap()).length;
+      document.getElementById('stat-catch').textContent = catchCount;
+    }
+  },
+
+  setApiKey() {
+    const key = document.getElementById('api-key-input').value.trim();
+    if (!key) return;
+    AppState.apiKey = key;
+    document.getElementById('api-notice').style.display = 'none';
+    loadGoogleMaps(key);
+  }
+};
+
+// ============================================
+//  GOOGLE MAPS INIT
+// ============================================
+const DARK_MAP_STYLE = [
+  { elementType: 'geometry', stylers: [{ color: '#0d1b2a' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#0d1b2a' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#4A6585' }] },
+  { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: '#8EA4C0' }] },
+  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#4A6585' }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#0f2535' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#1e3045' }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#162033' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#1e3a5c' }] },
+  { featureType: 'road.highway', elementType: 'labels.text.fill', stylers: [{ color: '#6B8AAA' }] },
+  { featureType: 'transit', elementType: 'geometry', stylers: [{ color: '#162033' }] },
+  { featureType: 'transit.station', elementType: 'labels.text.fill', stylers: [{ color: '#6B8AAA' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#061220' }] },
+  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#2a4a6a' }] },
+];
+
+function initMap() {
+  const map = new google.maps.Map(document.getElementById('map'), {
+    center: { lat: -33.8688, lng: 151.0 },
+    zoom: 10,
+    mapId: 'sydney_school_explorer',
+    styles: DARK_MAP_STYLE,
+    disableDefaultUI: false,
+    zoomControl: true,
+    mapTypeControl: false,
+    streetViewControl: false,
+    fullscreenControl: true,
+  });
+
+  AppState.mapReady = true;
+  MapManager.init(map);
+  UIManager.updateStats();
+  document.getElementById('placeholder-map').style.display = 'none';
+}
+
+function loadGoogleMaps(apiKey) {
+  // If the key hasn't been pasted yet, show the fallback prompt panels
+  if (apiKey === 'YOUR_GOOGLE_MAPS_API_KEY' || !apiKey) {
+    document.getElementById('placeholder-map').style.display = 'flex';
+    document.getElementById('api-notice').style.display = 'block';
+    document.getElementById('map').style.display = 'none';
+    return;
+  }
+
+  // Ensure the map container elements are fully visible when a valid key is found
+  document.getElementById('placeholder-map').style.display = 'none';
+  document.getElementById('api-notice').style.display = 'none';
+  document.getElementById('map').style.display = 'block';
+
+  const script = document.createElement('script');
+  script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=visualization,marker&callback=initMap&loading=async`;
+  script.async = true;
+  script.defer = true;
+  script.onerror = () => {
+    document.getElementById('placeholder-map').style.display = 'flex';
+    document.getElementById('api-notice').style.display = 'block';
+    document.getElementById('api-notice').querySelector('h2').textContent = '❌ Invalid API Key';
+  };
+  document.head.appendChild(script);
+}
+
+// ============================================
+//  APP BOOTSTRAP
+// ============================================
+async function bootstrap() {
+  await SchoolManager.loadData();
+  await SchoolManager.loadCatchments();
+
+  UIManager.renderSchoolList();
+  UIManager.updateStats();
+
+  const params = new URLSearchParams(window.location.search);
+  const keyFromUrl = params.get('key');
+  if (keyFromUrl) { AppState.apiKey = keyFromUrl; }
+
+  setTimeout(() => {
+    document.getElementById('loading').classList.add('hidden');
+    loadGoogleMaps(AppState.apiKey);
+  }, 1200);
+}
+
+window.addEventListener('DOMContentLoaded', bootstrap);
+</script>
+</body>
+</html>
